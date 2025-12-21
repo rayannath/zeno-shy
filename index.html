@@ -32,6 +32,35 @@
             align-items: center;
         }
 
+        /* --- PRELOADER --- */
+        #preloader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--roblox-dark);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: 1s ease;
+        }
+
+        .loader-bar {
+            width: 200px;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .loader-progress {
+            width: 0%;
+            height: 100%;
+            background: var(--roblox-red);
+            transition: 0.3s;
+        }
+
         /* --- BACKGROUND SLIDESHOW --- */
         #bg-slideshow {
             position: fixed;
@@ -66,7 +95,7 @@
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
             background: var(--roblox-dark);
-            display: flex;
+            display: none; /* Awalnya sembunyi, muncul setelah load selesai */
             justify-content: center;
             align-items: center;
             z-index: 100;
@@ -209,15 +238,9 @@
             100% { transform: scale(1); opacity: 1; }
         }
 
-        /* --- MOBILE ADAPTATION --- */
+        /* --- MOBILE --- */
         @media (max-width: 850px) {
-            .container {
-                grid-template-columns: 1fr;
-                top: 15px;
-                gap: 12px;
-                padding: 15px;
-                text-align: center;
-            }
+            .container { grid-template-columns: 1fr; top: 15px; gap: 12px; padding: 15px; text-align: center; }
             .brand, .timer-horizontal, .memory-mini, .controls { border: none; padding: 0; justify-content: center; }
             .brand h1 { font-size: 1.3rem; }
             .gift-container { bottom: 20px; right: 20px; }
@@ -242,6 +265,14 @@
     </style>
 </head>
 <body>
+
+    <div id="preloader">
+        <h2 style="font-family: 'Fredoka One'; color: white; letter-spacing: 2px;">LOADING...</h2>
+        <div class="loader-bar">
+            <div class="loader-progress" id="progress"></div>
+        </div>
+        <p id="load-status" style="font-size: 0.7rem; margin-top: 10px; opacity: 0.6;">Menyiapkan kenangan...</p>
+    </div>
 
     <div id="bg-slideshow">
         <div class="bg-slide active" style="background-image: url('./photos/1.png');"></div>
@@ -295,12 +326,53 @@
         <div id="gift-icon" onclick="toggleGift()">🎁</div>
     </div>
 
-    <audio id="bgm" loop>
+    <audio id="bgm" loop preload="auto">
         <source src="./songs/Mangu.mp3" type="audio/mpeg">
     </audio>
 
     <script>
-        // --- CUSTOM KATA-KATA (BISA DITAMBAH SEBANYAK MUNGKIN) ---
+        // --- PRELOADER SYSTEM ---
+        const photoPaths = [
+            './photos/1.png', './photos/4.png', './photos/6.png', './photos/7.png',
+            './photos/8.png', './photos/9.png', './photos/10.png', './photos/11.png'
+        ];
+        
+        let loadedCount = 0;
+        const totalResources = photoPaths.length + 1; // Foto + Audio
+        const progressDisplay = document.getElementById('progress');
+        const statusDisplay = document.getElementById('load-status');
+
+        function updateProgress() {
+            loadedCount++;
+            const percent = Math.floor((loadedCount / totalResources) * 100);
+            progressDisplay.style.width = percent + '%';
+            
+            if (loadedCount >= totalResources) {
+                setTimeout(() => {
+                    document.getElementById('preloader').style.opacity = '0';
+                    setTimeout(() => {
+                        document.getElementById('preloader').style.display = 'none';
+                        document.getElementById('overlay').style.display = 'flex';
+                    }, 1000);
+                }, 500);
+            }
+        }
+
+        // Load Photos
+        photoPaths.forEach(path => {
+            const img = new Image();
+            img.src = path;
+            img.onload = updateProgress;
+            img.onerror = updateProgress; // Tetap lanjut meski ada 1 error
+        });
+
+        // Load Audio
+        const bgm = document.getElementById('bgm');
+        bgm.oncanplaythrough = updateProgress;
+        // Backup jika audio kelamaan
+        setTimeout(() => { if(loadedCount < totalResources) updateProgress(); }, 5000);
+
+        // --- CONTENT LOGIC ---
         const messages = [
             "Hai Shy! Makasih udah jadi bagian dari kisah ini.",
             "Aku jujur gak nyangka dari map 'Lonely' kita bisa sedeket ini.",
@@ -315,12 +387,8 @@
 
         function toggleGift() {
             const bubble = document.getElementById("bubble-chat");
-            if (bubble.style.display === "none" || bubble.style.display === "") {
-                bubble.style.display = "block";
-                nextMessage();
-            } else {
-                bubble.style.display = "none";
-            }
+            bubble.style.display = (bubble.style.display === "none" || bubble.style.display === "") ? "block" : "none";
+            if(bubble.style.display === "block") nextMessage();
         }
 
         function nextMessage() {
@@ -329,19 +397,15 @@
             msgIndex = (msgIndex + 1) % messages.length;
         }
 
-        // --- SCRIPT LAMA ---
         const startDate = new Date("July 12, 2025 00:00:00").getTime();
-
         function updateTimer() {
             const now = new Date().getTime();
             const diff = now - startDate;
             if (diff < 0) return;
-
             const d = Math.floor(diff / (1000 * 60 * 60 * 24));
             const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
             const s = Math.floor((diff % (1000 * 60)) / 1000);
-
             document.getElementById("days").innerText = d.toString().padStart(2, '0');
             document.getElementById("hours").innerText = h.toString().padStart(2, '0');
             document.getElementById("minutes").innerText = m.toString().padStart(2, '0');
@@ -357,24 +421,21 @@
             slides[currentSlide].classList.add('active');
         }
 
-        const audio = document.getElementById("bgm");
-        const musicBtn = document.getElementById("music-btn");
-
         function startExperience() {
             document.getElementById("overlay").style.opacity = "0";
             setTimeout(() => {
                 document.getElementById("overlay").style.display = "none";
                 document.getElementById("main-content").classList.add("active");
-                document.getElementById("gift-box").style.display = "block"; // Munculkan gift
-                audio.play();
+                document.getElementById("gift-box").style.display = "block";
+                bgm.play();
                 setInterval(nextSlide, 5000);
                 createBlox();
             }, 800);
         }
 
         function toggleMusic() {
-            if (audio.paused) { audio.play(); musicBtn.innerText = "⏸ Pause"; }
-            else { audio.pause(); musicBtn.innerText = "▶ Play"; }
+            if (bgm.paused) { bgm.play(); document.getElementById("music-btn").innerText = "⏸ Pause"; }
+            else { bgm.pause(); document.getElementById("music-btn").innerText = "▶ Play"; }
         }
 
         function createBlox() {
